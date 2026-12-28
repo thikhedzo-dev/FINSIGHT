@@ -6,7 +6,6 @@ from decimal import Decimal
 
 from finsight.models.transaction import Transaction, TransactionType
 
-
 ZERO = Decimal("0.00")
 
 

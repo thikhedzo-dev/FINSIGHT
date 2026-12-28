@@ -11,16 +11,30 @@ from finsight.models.transaction import (
     TransactionType,
 )
 from finsight.repositories.csv_repository import CsvTransactionRepository
+from finsight.validation.transaction_validator import (
+    TransactionValidator,
+    ValidationResult,
+)
 
+
+class TransactionValidationError(ValueError):
+    """Raised when a transaction fails business validation."""
+
+    def __init__(self, result: ValidationResult) -> None:
+        self.result = result
+        self.errors = result.errors
+        super().__init__("; ".join(result.errors))
 
 class TransactionService:
-    """Coordinate transaction creation and repository operations."""
+    """Coordinate transaction creation, validation and persistence."""
 
     def __init__(
             self,
             repository: CsvTransactionRepository,
+            validator: TransactionValidator | None = None,
     ) -> None:
         self.repository = repository
+        self.validator = validator or TransactionValidator()
 
     def create_transaction(
             self,
@@ -35,9 +49,6 @@ class TransactionService:
     ) -> Transaction:
         """Validate and persist a new financial transaction."""
 
-        if transaction_date > date.today():
-            raise ValueError("Transaction date cannot be in the future.")
-
         transaction = Transaction(
             transaction_date=transaction_date,
             description=description,
@@ -48,6 +59,16 @@ class TransactionService:
             currency="ZAR",
             payment_method=payment_method,
         )
+
+        existing_transactions = self.repository.get_all()
+
+        result = self.validator.validate(
+            transaction,
+            existing_transactions=existing_transactions,
+        )
+
+        if not result.is_valid:
+            raise TransactionValidationError(result)
 
         return self.repository.save(transaction)
 

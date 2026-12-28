@@ -1,7 +1,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Literal
@@ -14,11 +14,12 @@ from pydantic import (
     field_validator,
 )
 
-class TransactionType(str, Enum):
+
+class TransactionType(str, Enum): # noqa: UP042
     INCOME = "income"
     EXPENSE = "expense"
 
-class PaymentMethod(str, Enum):
+class PaymentMethod(str, Enum): # noqa: UP042
     CASH = "cash"
     CARD = "card"
     EFT = "eft"
@@ -76,7 +77,7 @@ class Transaction(BaseModel):
     payment_method: PaymentMethod
 
     created_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
+        default_factory=lambda: datetime.now(UTC),
     )
 
     @field_validator("amount", mode="before")
@@ -119,7 +120,7 @@ class Transaction(BaseModel):
                 "Transaction timestamp must be timezone-aware."
             )
 
-        return value.astimezone(timezone.utc)
+        return value.astimezone(UTC)
 
     def to_csv_record(self) -> dict[str, str]:
         """Convert the transaction into CSV-compatible values."""

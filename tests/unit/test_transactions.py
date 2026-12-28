@@ -11,6 +11,7 @@ from finsight.models.transaction import (
     TransactionType,
 )
 
+
 @pytest.fixture
 def valid_transaction():
     return Transaction(

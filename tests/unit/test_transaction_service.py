@@ -8,7 +8,10 @@ import pytest
 
 from finsight.models.transaction import PaymentMethod, TransactionType
 from finsight.repositories.csv_repository import CsvTransactionRepository
-from finsight.services.transaction_service import TransactionService
+from finsight.services.transaction_service import (
+    TransactionService,
+    TransactionValidationError,
+)
 
 
 @pytest.fixture
@@ -110,3 +113,62 @@ def test_delete_transaction(service):
     service.delete_transaction(transaction.transaction_id)
 
     assert service.get_transactions() == []
+
+def test_duplicate_transaction_is_rejected(service):
+    transaction_data = {
+        "transaction_date": date.today(),
+        "description": "Weekly groceries",
+        "merchant": "Shoprite",
+        "category": "Groceries",
+        "transaction_type": TransactionType.EXPENSE,
+        "amount": Decimal("450.00"),
+        "payment_method": PaymentMethod.CARD,
+    }
+
+    service.create_transaction(**transaction_data)
+
+    with pytest.raises(TransactionValidationError) as exc_info:
+        service.create_transaction(**transaction_data)
+
+    assert "DUPLICATE_TRANSACTION" in exc_info.value.result.error_codes
+    assert service.get_transaction_count() == 1
+
+def test_future_transaction_is_rejected_by_validator(service):
+    future_date = date.today() + timedelta(days=1)
+
+    with pytest.raises(TransactionValidationError) as exc_info:
+        service.create_transaction(
+            transaction_date=future_date,
+            description="Future purchase",
+            merchant="Shoprite",
+            category="Groceries",
+            transaction_type=TransactionType.EXPENSE,
+            amount=Decimal("100.00"),
+            payment_method=PaymentMethod.CARD,
+        )
+
+    assert "FUTURE_TRANSACTION_DATE" in exc_info.value.result.error_codes
+    assert service.get_transaction_count() == 0
+
+def test_valid_different_transactions_are_both_saved(service):
+    service.create_transaction(
+        transaction_date=date.today(),
+        description="Groceries",
+        merchant="Shoprite",
+        category="Groceries",
+        transaction_type=TransactionType.EXPENSE,
+        amount=Decimal("450.00"),
+        payment_method=PaymentMethod.CARD,
+    )
+
+    service.create_transaction(
+        transaction_date=date.today(),
+        description="Transport",
+        merchant="Bolt",
+        category="Transport",
+        transaction_type=TransactionType.EXPENSE,
+        amount=Decimal("450.00"),
+        payment_method=PaymentMethod.CARD,
+    )
+
+    assert service.get_transaction_count() == 2
